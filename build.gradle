@@ -1,0 +1,15 @@
+// UNVERIFIED: plugin id / dependency config for 26.x must match https://fabricmc.net/develop
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.+'
+}
+version = project.mod_version
+group = 'com.compacthq'
+base { archivesName = 'drdonutmobs' }
+repositories { mavenCentral() }
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+tasks.withType(JavaCompile).configureEach { options.release = 25 }
+java { withSourcesJar() }

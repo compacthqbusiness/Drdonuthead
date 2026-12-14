@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "drdonutmobs",
+  "version": "${version}",
+  "name": "DrDonut Mobs",
+  "description": "Client-side: every mob looks like DrDonut. /head on|off|toggle|status",
+  "environment": "client",
+  "entrypoints": { "client": ["com.compacthq.drdonut.DrDonutMobs"] },
+  "mixins": ["drdonutmobs.mixins.json"],
+  "depends": { "fabricloader": "*", "fabric-api": "*", "minecraft": "26.3" }
+}
