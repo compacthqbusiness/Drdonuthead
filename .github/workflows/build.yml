@@ -1,0 +1,30 @@
+name: Build mod
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: current
+      - name: Fill in Fabric versions for Minecraft 26.3
+        run: |
+          LOADER=$(curl -s https://meta.fabricmc.net/v2/versions/loader | python3 -c "import sys,json; print([v['version'] for v in json.load(sys.stdin) if v['stable']][0])")
+          API=$(curl -s https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml | grep -o '<version>[^<]*+26\.3[^<]*</version>' | sed 's/<[^>]*>//g' | tail -1)
+          echo "loader=$LOADER api=$API"
+          sed -i "s/^loader_version=.*/loader_version=$LOADER/; s/^fabric_api_version=.*/fabric_api_version=$API/" gradle.properties
+          cat gradle.properties
+      - name: Build
+        run: gradle build --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: drdonutmobs-jar
+          path: build/libs/*.jar
