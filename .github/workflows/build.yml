@@ -22,9 +22,36 @@ jobs:
           sed -i "s/^loader_version=.*/loader_version=$LOADER/; s/^fabric_api_version=.*/fabric_api_version=$API/" gradle.properties
           cat gradle.properties
       - name: Build
-        run: gradle build --stacktrace
+        id: build
+        continue-on-error: true
+        run: gradle build
       - uses: actions/upload-artifact@v4
         if: success()
         with:
           name: drdonutmobs-jar
           path: build/libs/*.jar
+      - name: Inspect real 26.3 APIs (diagnostic)
+        if: always()
+        run: |
+          echo "=== MINECRAFT JAR ==="
+          MC=""
+          for j in $(find ~/.gradle -name '*.jar' 2>/dev/null); do
+            if unzip -l "$j" 2>/dev/null | grep -q 'net/minecraft/client/renderer/rendertype/RenderTypes.class'; then MC="$j"; echo "$j"; break; fi
+          done
+          echo "=== RenderTypes (entity*) ==="
+          javap -cp "$MC" net.minecraft.client.renderer.rendertype.RenderTypes | grep -i -E "entity(Cutout|Translucent|Solid)" || true
+          echo "=== SubmitNodeCollector ==="
+          javap -cp "$MC" net.minecraft.client.renderer.SubmitNodeCollector | grep -i -E "custom|geometry" || true
+          echo "=== RenderLayer ==="
+          javap -cp "$MC" net.minecraft.client.renderer.entity.layers.RenderLayer || true
+          echo "=== EntityRenderState fields ==="
+          javap -cp "$MC" net.minecraft.client.renderer.entity.state.EntityRenderState | grep -i -E "boundingBox|invisible|entityType|eyeHeight" || true
+          echo "=== VertexConsumer ==="
+          javap -cp "$MC" com.mojang.blaze3d.vertex.VertexConsumer | grep -E "addVertex|setUv|setColor|setNormal|setLight|setOverlay" || true
+          echo "=== FABRIC API classes ==="
+          for j in $(find ~/.gradle -name 'fabric-*.jar' 2>/dev/null); do
+            unzip -l "$j" 2>/dev/null | grep -i -E "ClientCommand|LivingEntity.*(Layer|Feature|Registration)|RenderLayerRegistration" | awk '{print $4}' | sed "s|^|$(basename $j): |"
+          done
+      - name: Fail if build failed
+        if: steps.build.outcome == 'failure'
+        run: exit 1
