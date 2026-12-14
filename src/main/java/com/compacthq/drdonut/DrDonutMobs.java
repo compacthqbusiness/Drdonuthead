@@ -5,6 +5,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.minecraft.network.chat.Component;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import org.slf4j.*;
 
 public class DrDonutMobs implements ClientModInitializer {
@@ -14,6 +15,8 @@ public class DrDonutMobs implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Config.load();
+        // Add the face layer to every living-entity renderer (vanilla + modded), as they are created.
+        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, ctx) -> helper.register(new FaceLayer<>(renderer)));
         ClientCommandRegistrationCallback.EVENT.register((d, ctx) -> d.register(
             ClientCommandManager.literal("head")
                 .then(ClientCommandManager.literal("on").executes(c -> set(c.getSource(), true)))

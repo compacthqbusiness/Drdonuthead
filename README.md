@@ -1,24 +1,33 @@
 # DrDonut Mobs (Fabric, client-side) — UNTESTED SOURCE
 
-**Status: source only. Not compiled, not run.** The author's sandbox could not reach Fabric/Mojang
-servers. Class/method names assume recent Mojang-mapped (unobfuscated) Minecraft and WILL need
-adjusting for 26.3 — the first `./gradlew build` will show exactly where.
+**Status: source only. Not compiled, not run.** Class/method names follow the recent Mojang-mapped,
+collector-based renderer API and WILL likely need small fixes for 26.3 — the first `./gradlew build`
+shows exactly where (`FaceLayer.java` and the registration line in `DrDonutMobs.java`).
+
+## What it does
+Draws a high-res face image (`src/main/resources/assets/drdonutmobs/textures/face.png`, 512x512,
+rounded edges) on the front of EVERY living mob's head area as a smooth quad — not pixel art, not
+tied to each mob's texture layout, so it works on vanilla and modded mobs. Mob models, animations,
+hitboxes and AI are untouched. Swap `face.png` for any square PNG (transparent corners OK).
 
 ## Setup
-1. Put DrDonut's skin as `src/main/resources/assets/drdonutmobs/textures/skin.png` (64x64).
-   (Not included: no access to his skin.) Without it the mod logs an error and does nothing.
-2. Fill `loader_version` and `fabric_api_version` in `gradle.properties` from https://fabricmc.net/develop
-3. Check `build.gradle` plugin id matches that page for 26.x.
-4. `./gradlew build` -> `build/libs/drdonutmobs-1.0.0.jar` -> drop in `.minecraft/mods` with Fabric API.
+1. Fill `loader_version` and `fabric_api_version` in `gradle.properties` from https://fabricmc.net/develop
+2. Check the plugin line in `build.gradle` matches that page for 26.x.
+3. `./gradlew build` -> `build/libs/drdonutmobs-1.0.0.jar` -> `.minecraft/mods` with Fabric API.
 
 ## Commands
 `/head on|off|toggle|status`, `/head exclude <mob>` (toggles, e.g. `/head exclude villager`).
-Config: `config/drdonutmobs.json` (`enabled`, `excluded`). Persists across restarts.
-Toggling affects existing and new mobs immediately (texture is chosen per frame, cached per texture).
+Takes effect on existing and new mobs immediately.
 
-## What works / doesn't (by design of this version)
-- Hooks all living-entity renderers in one mixin: vanilla + modded mobs that extend LivingEntityRenderer.
-- Models, animations, hitboxes, AI untouched (texture swap only). Client-only; others won't see it.
-- 64x64 humanoid-layout mobs map exactly. All other mobs get the skin STRETCHED to their texture size —
-  proper per-model UV maps are NOT implemented.
-- Non-living entities (boats, minecarts) and mobs with custom render layers (e.g. some overlay/eyes layers) are not retextured.
+## Config (`config/drdonutmobs.json`)
+`enabled`, `excluded` (list like `"minecraft:villager"`), `faceSize` (x hitbox width, default 1.0),
+`faceHeight` (0-1 of mob height, default 0.82), `faceOffset` (blocks in front, default 0.02).
+Placement is based on each mob's hitbox, so tweak these if some mobs look off.
+
+## Limits (honest)
+- Client-only: other players don't see it.
+- The face is placed from hitbox size, not the real head bone, so on odd shapes (spiders, ghasts,
+  slimes, fish, dragons, bosses) it may float slightly off the head — tune with the config.
+- It's a flat quad (looks 3D as you walk around because it sits on the mob, but is paper-thin).
+- Source photo is only ~150px of face; it's smoothed up to 512x512, but real detail needs a bigger photo.
+- Non-"living entity" renderers (boats, minecarts, item frames) are not covered.
