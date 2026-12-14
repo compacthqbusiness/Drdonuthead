@@ -14,44 +14,63 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: current
+      - name: Remove leftover files from the old version
+        run: |
+          rm -rf src/main/java/com/compacthq/drdonut/mixin
+          rm -f src/main/java/com/compacthq/drdonut/SkinTextures.java
+          rm -f src/main/resources/drdonutmobs.mixins.json
+          rm -f src/main/resources/assets/drdonutmobs/textures/skin.png
+      - name: Apply known name fixes for 26.3
+        run: |
+          sed -i 's/entityCutoutNoCull/entityCutout/g' src/main/java/com/compacthq/drdonut/FaceLayer.java
       - name: Fill in Fabric versions for Minecraft 26.3
         run: |
           LOADER=$(curl -s https://meta.fabricmc.net/v2/versions/loader | python3 -c "import sys,json; print([v['version'] for v in json.load(sys.stdin) if v['stable']][0])")
           API=$(curl -s https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml | grep -o '<version>[^<]*+26\.3[^<]*</version>' | sed 's/<[^>]*>//g' | tail -1)
           echo "loader=$LOADER api=$API"
           sed -i "s/^loader_version=.*/loader_version=$LOADER/; s/^fabric_api_version=.*/fabric_api_version=$API/" gradle.properties
-          cat gradle.properties
       - name: Build
         id: build
         continue-on-error: true
-        run: gradle build
+        run: gradle build 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
       - uses: actions/upload-artifact@v4
-        if: success()
+        if: steps.build.outcome == 'success'
         with:
           name: drdonutmobs-jar
           path: build/libs/*.jar
-      - name: Inspect real 26.3 APIs (diagnostic)
+      - name: Summary for debugging (open the run's Summary page)
         if: always()
         run: |
-          echo "=== MINECRAFT JAR ==="
-          MC=""
-          for j in $(find ~/.gradle -name '*.jar' 2>/dev/null); do
-            if unzip -l "$j" 2>/dev/null | grep -q 'net/minecraft/client/renderer/rendertype/RenderTypes.class'; then MC="$j"; echo "$j"; break; fi
-          done
-          echo "=== RenderTypes (entity*) ==="
-          javap -cp "$MC" net.minecraft.client.renderer.rendertype.RenderTypes | grep -i -E "entity(Cutout|Translucent|Solid)" || true
-          echo "=== SubmitNodeCollector ==="
-          javap -cp "$MC" net.minecraft.client.renderer.SubmitNodeCollector | grep -i -E "custom|geometry" || true
-          echo "=== RenderLayer ==="
-          javap -cp "$MC" net.minecraft.client.renderer.entity.layers.RenderLayer || true
-          echo "=== EntityRenderState fields ==="
-          javap -cp "$MC" net.minecraft.client.renderer.entity.state.EntityRenderState | grep -i -E "boundingBox|invisible|entityType|eyeHeight" || true
-          echo "=== VertexConsumer ==="
-          javap -cp "$MC" com.mojang.blaze3d.vertex.VertexConsumer | grep -E "addVertex|setUv|setColor|setNormal|setLight|setOverlay" || true
-          echo "=== FABRIC API classes ==="
-          for j in $(find ~/.gradle -name 'fabric-*.jar' 2>/dev/null); do
-            unzip -l "$j" 2>/dev/null | grep -i -E "ClientCommand|LivingEntity.*(Layer|Feature|Registration)|RenderLayerRegistration" | awk '{print $4}' | sed "s|^|$(basename $j): |"
-          done
+          {
+            echo '## Compiler errors'
+            echo '```'
+            grep -E "error:|symbol:|location:" build.log | head -60 || true
+            echo '```'
+            MC=/home/runner/.gradle/caches/fabric-loom/26.3/minecraft-client.jar
+            echo '## SubmitNodeCollector methods'
+            echo '```'
+            javap -cp "$MC" net.minecraft.client.renderer.SubmitNodeCollector 2>&1 | grep -E "submit|Error" | head -40
+            echo '```'
+            echo '## RenderLayer'
+            echo '```'
+            javap -cp "$MC" net.minecraft.client.renderer.entity.layers.RenderLayer 2>&1 | head -20
+            echo '```'
+            echo '## EntityRenderState / LivingEntityRenderState fields'
+            echo '```'
+            javap -cp "$MC" net.minecraft.client.renderer.entity.state.EntityRenderState 2>&1 | grep -iE "bound|invis|entityType|eye|Error" | head
+            javap -cp "$MC" net.minecraft.client.renderer.entity.state.LivingEntityRenderState 2>&1 | grep -iE "invis|Error" | head
+            echo '```'
+            echo '## VertexConsumer'
+            echo '```'
+            javap -cp "$MC" com.mojang.blaze3d.vertex.VertexConsumer 2>&1 | grep -E "addVertex|setUv|setColor|setNormal|setLight|setOverlay|Error" | head -20
+            echo '```'
+            echo '## Fabric API classes'
+            echo '```'
+            for j in $(find ~/.gradle -name 'fabric-*.jar' 2>/dev/null); do
+              unzip -l "$j" 2>/dev/null | grep -iE "ClientCommand|LivingEntity.*(Layer|Feature|Registration)" | awk '{print $4}'
+            done | sort -u | head -30
+            echo '```'
+          } >> $GITHUB_STEP_SUMMARY
       - name: Fail if build failed
         if: steps.build.outcome == 'failure'
         run: exit 1
