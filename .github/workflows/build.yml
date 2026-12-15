@@ -20,9 +20,14 @@ jobs:
           rm -f src/main/java/com/compacthq/drdonut/SkinTextures.java
           rm -f src/main/resources/drdonutmobs.mixins.json
           rm -f src/main/resources/assets/drdonutmobs/textures/skin.png
-      - name: Apply known name fixes for 26.3
+      - name: Apply 26.3 name fixes
         run: |
-          sed -i 's/entityCutoutNoCull/entityCutout/g' src/main/java/com/compacthq/drdonut/FaceLayer.java
+          D=src/main/java/com/compacthq/drdonut
+          sed -i 's/entityCutoutNoCull/entityCutout/g' $D/FaceLayer.java
+          sed -i 's/ClientCommandManager/ClientCommands/g' $D/DrDonutMobs.java
+          sed -i 's/LivingEntityFeatureRendererRegistrationCallback/LivingEntityRenderLayerRegistrationCallback/g' $D/DrDonutMobs.java
+          sed -i 's/helper.register(new FaceLayer<>(renderer))/helper.register(new FaceLayer((net.minecraft.client.renderer.entity.RenderLayerParent) renderer))/' $D/DrDonutMobs.java
+          grep -n "FaceLayer\|ClientCommands\|RenderLayerRegistration" $D/DrDonutMobs.java | head
       - name: Fill in Fabric versions for Minecraft 26.3
         run: |
           LOADER=$(curl -s https://meta.fabricmc.net/v2/versions/loader | python3 -c "import sys,json; print([v['version'] for v in json.load(sys.stdin) if v['stable']][0])")
@@ -32,7 +37,11 @@ jobs:
       - name: Build
         id: build
         continue-on-error: true
-        run: gradle build 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
+        run: |
+          gradle build 2>&1 | tee build.log; R=${PIPESTATUS[0]}
+          echo '######## ERRORS ########'
+          grep -E 'error:|symbol:|location:|warning: \[' build.log | head -40
+          test $R -eq 0
       - uses: actions/upload-artifact@v4
         if: steps.build.outcome == 'success'
         with:
